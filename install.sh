@@ -1,24 +1,24 @@
 #!/bin/sh
-# Furnace 07 v1.0.0, Securifi Almond 3 with Routy 1.1.11. BusyBox ash.
+# Furnace 07 v1.0.1, Securifi Almond 3 with Routy 1.1.11 or 1.2.11. BusyBox ash.
 set -eu
 umask 077
 
-url='https://github.com/SoaQa/almond3-furnace07/releases/download/v1.0.0/almond3-furnace07-1.0.0-r1.apk'
-sha='05a4241cdf2f0a90bf6de44e636ee2eb691a65cbedc2cea4a5f2a8c70ed39aaa'
+url='https://github.com/SoaQa/almond3-furnace07/releases/download/v1.0.1/almond3-furnace07-1.0.1-r1.apk'
+sha='6d6d8c8895c5763b3def2c399532db17b7a5ed497e1f89da5c4b0891c6fe57ca'
 service=/etc/init.d/furnace07
 stock=/etc/init.d/almond3s-lcd
 
 fail() { printf 'Furnace 07: %s\n' "$*" >&2; exit 1; }
 
 is_routy() {
-    awk '/[?]v=v1[.]1[.]11([^0-9a-zA-Z_.+-]|$)/ { n++ } END { exit !(n>=2) }'
+    awk '/[?]v=v1[.][12][.]11([^0-9a-zA-Z_.+-]|$)/ { n++ } END { exit !(n>=2) }'
 }
 
 check_router() {
     [ "$(id -u)" = 0 ] || fail 'Запусти команду от root на самом роутере.'
     [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = securifi,almond-3 ] ||
         fail 'Поддерживается только Securifi Almond 3.'
-    [ "$(uname -r)" = 6.12.112 ] || fail 'Нужно ядро 6.12.112 из Routy 1.1.11.'
+    [ "$(uname -r)" = 6.12.112 ] || fail 'Нужно ядро 6.12.112 из Routy 1.1.11 или 1.2.11.'
     for tool in wget apk sha256sum mktemp awk df; do
         command -v "$tool" >/dev/null || fail "Не найдена команда $tool."
     done
@@ -28,8 +28,15 @@ check_router() {
         is_routy </www/routy/panel.html
     else
         wget -q -T 5 -O - http://127.0.0.1/routy/index.html | is_routy
-    fi || fail 'Не удалось подтвердить Routy 1.1.11.'
-    [ "$(apk --print-arch)" = mipsel_24kc ] || fail 'Нужна архитектура mipsel_24kc.'
+    fi || fail 'Не удалось подтвердить Routy 1.1.11 или 1.2.11.'
+    # OpenWrt sets its package architecture in /etc/apk/arch.
+    # apk --print-arch can return the generic build target (mipsel).
+    if [ -r /etc/apk/arch ]; then
+        arch=$(cat /etc/apk/arch)
+    else
+        arch=$(apk --print-arch)
+    fi
+    [ "$arch" = mipsel_24kc ] || fail 'Нужна архитектура mipsel_24kc.'
     case "$(apk --version)" in
         *'apk-tools 3.'*) ;;
         *) fail 'Требуется пакетный менеджер APK v3.' ;;
@@ -75,7 +82,7 @@ main() {
     trap cleanup EXIT
     trap 'exit 1' HUP INT TERM
     file="$tmp/furnace07.apk"
-    echo 'Загружаю Furnace 07 v1.0.0 с GitHub...'
+    echo 'Загружаю Furnace 07 v1.0.1 с GitHub...'
     wget -T 60 -O "$file" "$url" || fail 'Не удалось скачать APK. Проверь интернет, часы и доступ к GitHub.'
     printf '%s  %s\n' "$sha" "$file" | sha256sum -c - ||
         fail 'SHA-256 не совпадает. Установка отменена.'
@@ -84,7 +91,7 @@ main() {
         fail 'APK вернул ошибку. Проверь вывод выше и раздел удаления в README.'
     [ -x "$service" ] && "$service" enabled && "$service" running ||
         fail 'Не удалось подтвердить запуск службы. Проверь /etc/init.d/furnace07 status.'
-    echo 'Готово. Показ с 10:00 до 22:00 по Москве. SSH можно выключить.'
+    echo 'Готово. Показ с 10:00 до 22:00 по Москве.'
 }
 
 main
