@@ -3,7 +3,8 @@
 set -eu
 umask 077
 
-url='https://github.com/SoaQa/almond3-furnace07/releases/download/v1.0.1/almond3-furnace07-1.0.1-r1.apk'
+url='https://raw.githubusercontent.com/SoaQa/almond3-furnace07/ca3017024816d9c82d07451bea35ffeaaa470a10/packages/almond3-furnace07-1.0.1-r1.apk'
+release='https://github.com/SoaQa/almond3-furnace07/releases/download/v1.0.1/almond3-furnace07-1.0.1-r1.apk'
 sha='6d6d8c8895c5763b3def2c399532db17b7a5ed497e1f89da5c4b0891c6fe57ca'
 service=/etc/init.d/furnace07
 stock=/etc/init.d/almond3s-lcd
@@ -83,7 +84,11 @@ main() {
     trap 'exit 1' HUP INT TERM
     file="$tmp/furnace07.apk"
     echo 'Загружаю Furnace 07 v1.0.1 с GitHub...'
-    wget -T 60 -O "$file" "$url" || fail 'Не удалось скачать APK. Проверь интернет, часы и доступ к GitHub.'
+    if ! wget -T 60 -O "$file" "$url"; then
+        echo 'Прямая загрузка прервалась. Пробую GitHub Releases...'
+        rm -f "$file"
+        wget -T 60 -O "$file" "$release" || fail 'Не удалось скачать APK. Проверь интернет, часы и доступ к GitHub.'
+    fi
     printf '%s  %s\n' "$sha" "$file" | sha256sum -c - ||
         fail 'SHA-256 не совпадает. Установка отменена.'
     # Trust applies only to this verified local APK. Do not fetch any other packages.
